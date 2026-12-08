@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08111f">
+  <title>BLUETOOTH UNLOCK WEB</title>
+  <style>
+    :root{color-scheme:dark;--bg:#08111f;--panel:#101d30;--panel2:#14243a;--line:#263a55;--text:#eef6ff;--muted:#9bb0c9;--cyan:#42c8ff;--green:#56d69a;--red:#ff7d86}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -10%,#16385a 0%,var(--bg) 55%);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:var(--text);padding:24px 16px}
+    .wrap{max-width:760px;margin:auto}
+    header{display:flex;align-items:center;gap:13px;margin:8px 0 28px}
+    .logo{width:48px;height:48px;border-radius:15px;background:#12324c;display:grid;place-items:center;color:var(--cyan);font-size:27px}
+    h1{font-size:19px;letter-spacing:1.4px;margin:0}
+    .sub{font-size:12px;color:var(--muted);margin-top:4px}
+    .hero,.panel{background:linear-gradient(145deg,#12243a,#0e1a2b);border:1px solid var(--line);border-radius:22px;padding:22px;box-shadow:0 16px 45px #0003}
+    .eyebrow{color:var(--cyan);font-size:11px;font-weight:800;letter-spacing:1.7px}
+    h2{font-size:clamp(27px,6vw,39px);line-height:1.08;margin:10px 0}
+    p{color:var(--muted);line-height:1.55}
+    .status{display:flex;align-items:center;gap:9px;font-size:13px;color:var(--muted);margin:18px 0}
+    .dot{width:9px;height:9px;border-radius:50%;background:#7d8da2}
+    .dot.ok{background:var(--green);box-shadow:0 0 12px #56d69a88}
+    .dot.bad{background:var(--red)}
+    button{border:0;border-radius:14px;padding:14px 18px;font-size:15px;font-weight:750;cursor:pointer}
+    button:disabled{opacity:.45;cursor:not-allowed}
+    .primary{width:100%;background:linear-gradient(90deg,#36bdf5,#5b9cff);color:#041322}
+    .secondary{background:#203550;color:var(--text);border:1px solid #35506e}
+    .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:13px}
+    .panel{margin-top:16px}
+    .panel h3{font-size:16px;margin:0 0 14px}
+    .device{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;background:#0b1727;border:1px solid #243851;border-radius:15px;margin-top:10px}
+    .device-name{font-weight:700;overflow-wrap:anywhere}
+    .device-meta{font-size:12px;color:var(--muted);margin-top:4px}
+    .tag{font-size:11px;border:1px solid #36516e;border-radius:999px;padding:5px 9px;color:#b8cbe0;white-space:nowrap}
+    .empty{border:1px dashed #35506e;border-radius:15px;padding:20px;text-align:center;color:var(--muted);font-size:13px}
+    .notice{background:#2b2518;border:1px solid #66502a;border-radius:15px;padding:14px;margin-top:16px;color:#f2d9a3;font-size:13px;line-height:1.55}
+    .notice strong{color:#ffe7b4}
+    .foot{font-size:11px;text-align:center;color:#71869f;margin:20px 0}
+    .log{font-size:12px;color:var(--muted);white-space:pre-wrap;line-height:1.5;max-height:150px;overflow:auto}
+    @media(max-width:480px){body{padding:17px 12px}.hero,.panel{padding:18px}.actions{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo" aria-hidden="true">ᛒ</div>
+    <div><h1>BLUETOOTH UNLOCK</h1><div class="sub">ADMINISTRADOR BLUETOOTH WEB</div></div>
+  </header>
+
+  <section class="hero">
+    <div class="eyebrow">CONTROL DE DISPOSITIVOS</div>
+    <h2>Explora tu entorno Bluetooth.</h2>
+    <p>Busca dispositivos Bluetooth Low Energy (BLE) cercanos y prueba si Chrome puede abrir una conexión GATT con ellos.</p>
+    <div class="status"><span id="statusDot" class="dot"></span><span id="statusText">Comprobando compatibilidad…</span></div>
+    <button id="scanBtn" class="primary">⌕ &nbsp; Buscar dispositivo BLE</button>
+    <div class="actions">
+      <button id="disconnectBtn" class="secondary" disabled>Desconectar seleccionado</button>
+      <button id="clearBtn" class="secondary">Limpiar lista</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h3>Dispositivos detectados</h3>
+    <div id="deviceList" class="empty">Todavía no has seleccionado ningún dispositivo.</div>
+  </section>
+
+  <section class="panel">
+    <h3>Registro de actividad</h3>
+    <div id="log" class="log">Listo. Pulsa “Buscar dispositivo BLE” para comenzar.</div>
+  </section>
+
+  <div class="notice">
+    <strong>Importante sobre bocinas:</strong> esta página no puede tomar el control del audio Bluetooth clásico (A2DP), forzar el emparejamiento ni desplazar a otro dispositivo conectado. Web Bluetooth trabaja con BLE/GATT; muchas bocinas usan Bluetooth clásico para reproducir audio. Para reproducir sonido, usa los ajustes Bluetooth de Android.
+  </div>
+  <div class="foot">BLUETOOTH UNLOCK WEB · Requiere Chrome y una conexión segura (HTTPS o localhost).</div>
+</div>
+
+<script>
+(() => {
+  const scanBtn = document.getElementById('scanBtn');
+  const disconnectBtn = document.getElementById('disconnectBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const statusDot = document.getElementById('statusDot');
+  const statusText = document.getElementById('statusText');
+  const deviceList = document.getElementById('deviceList');
+  const logBox = document.getElementById('log');
+
+  let selectedDevice = null;
+  const devices = new Map();
+
+  function log(message) {
+    const time = new Date().toLocaleTimeString();
+    logBox.textContent = `[${time}] ${message}\n` + logBox.textContent;
+  }
+  function setStatus(message, kind='') {
+    statusText.textContent = message;
+    statusDot.className = 'dot' + (kind ? ' ' + kind : '');
+  }
+  function supported() {
+    return !!(navigator.bluetooth && navigator.bluetooth.requestDevice);
+  }
+  function render() {
+    if (!devices.size) {
+      deviceList.className = 'empty';
+      deviceList.textContent = 'Todavía no has seleccionado ningún dispositivo.';
+      disconnectBtn.disabled = true;
+      return;
+    }
+    deviceList.className = '';
+    deviceList.innerHTML = '';
+    for (const device of devices.values()) {
+      const connected = !!(device.gatt && device.gatt.connected);
+      const row = document.createElement('div');
+      row.className = 'device';
+      const info = document.createElement('div');
+      const name = document.createElement('div');
+      name.className = 'device-name';
+      name.textContent = device.name || 'Dispositivo sin nombre';
+      const meta = document.createElement('div');
+      meta.className = 'device-meta';
+      meta.textContent = connected ? 'Conexión GATT activa' : 'Seleccionado · sin conexión GATT';
+      info.append(name, meta);
+      const tag = document.createElement('span');
+      tag.className = 'tag';
+      tag.textContent = connected ? 'CONECTADO' : 'BLE';
+      row.append(info, tag);
+      deviceList.append(row);
+    }
+    disconnectBtn.disabled = !(selectedDevice && selectedDevice.gatt && selectedDevice.gatt.connected);
+  }
+
+  async function scan() {
+    if (!supported()) {
+      setStatus('Web Bluetooth no está disponible en este navegador.', 'bad');
+      log('No se encontró la API Web Bluetooth. Abre esta página en Chrome Android mediante HTTPS.');
+      return;
+    }
+    try {
+      scanBtn.disabled = true;
+      setStatus('Esperando selección…');
+      log('Abriendo selector de dispositivos BLE.');
+      // No se puede descubrir Bluetooth clásico/A2DP desde Web Bluetooth.
+      const device = await navigator.bluetooth.requestDevice({
+        acceptAllDevices: true
+      });
+      selectedDevice = device;
+      devices.set(device.id, device);
+      device.addEventListener('gattserverdisconnected', () => {
+        log(`${device.name || 'Dispositivo'}: conexión GATT desconectada.`);
+        setStatus('Dispositivo desconectado');
+        render();
+      });
+      render();
+      log(`Seleccionado: ${device.name || 'Dispositivo sin nombre'}. Intentando conexión GATT…`);
+      if (!device.gatt) {
+        setStatus('El dispositivo no ofrece GATT desde el navegador.', 'bad');
+        log('Este dispositivo no expone una conexión GATT compatible.');
+        return;
+      }
+      await device.gatt.connect();
+      setStatus('Conexión GATT activa', 'ok');
+      log(`Conexión GATT establecida con ${device.name || 'el dispositivo'}.`);
+      render();
+    } catch (error) {
+      if (error && error.name === 'NotFoundError') {
+        setStatus('No se seleccionó ningún dispositivo');
+        log('Selección cancelada o no se encontró un dispositivo.');
+      } else {
+        setStatus('No se pudo conectar', 'bad');
+        log(`${error.name || 'Error'}: ${error.message || error}`);
+      }
+    } finally {
+      scanBtn.disabled = false;
+    }
+  }
+
+  scanBtn.addEventListener('click', scan);
+  disconnectBtn.addEventListener('click', () => {
+    if (selectedDevice && selectedDevice.gatt && selectedDevice.gatt.connected) {
+      selectedDevice.gatt.disconnect();
+      log('Se solicitó desconectar el dispositivo seleccionado.');
+      setStatus('Desconectado');
+      render();
+    }
+  });
+  clearBtn.addEventListener('click', () => {
+    // No se desconectan automáticamente los equipos; solo se limpia la vista.
+    devices.clear();
+    selectedDevice = null;
+    render();
+    log('Lista visual limpiada. Esto no modifica los emparejamientos de Android.');
+  });
+
+  if (supported() && window.isSecureContext) {
+    setStatus('Web Bluetooth disponible en este navegador', 'ok');
+    log('Compatibilidad detectada. Recuerda: BLE/GATT no equivale a audio Bluetooth clásico.');
+  } else if (!window.isSecureContext) {
+    setStatus('Se requiere HTTPS o localhost', 'bad');
+    log('La página debe abrirse mediante HTTPS para usar Web Bluetooth.');
+  } else {
+    setStatus('Web Bluetooth no disponible', 'bad');
+    log('Prueba con Google Chrome actualizado en Android.');
+    scanBtn.disabled = true;
+  }
+})();
+</script>
+</body>
+</html>
